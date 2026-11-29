@@ -30,6 +30,15 @@ overwritten. Records **added** to it survive but are only shown after the app
 restarts (or after switching away and back). Claude-Syncer therefore only
 adds files there, and applies other changes after the switch.
 
+**A folder is read the moment it is created.** When an account signs in for
+the first time, or opens an org it has not opened before, the app creates
+`<account>/<org>/` and loads it in the same second (`LocalSessionManager]
+Initialization succeeded … existingSessions=0` in `main.log`), before a sync
+can fill it. Claude-Syncer therefore creates every known account × known org
+folder ahead of time. An account's id is only known once it has signed in,
+so the very first sign-in of an account still needs a restart; the sync that
+fills it says so.
+
 **Symlinks do not work.** The app does not follow symlinks when saving, and
 fails silently ("Failed to save session" in `~/Library/Logs/Claude/main.log`).
 Records must be real copies.

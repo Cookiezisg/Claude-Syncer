@@ -71,6 +71,9 @@ func (w *writer) spread(s *session) {
 				kind = "import"
 			}
 			w.change(kind, f, s.name, titleOf(obj))
+			if fr.loaded {
+				w.r.Restart++
+			}
 			if w.o.DryRun {
 				continue
 			}

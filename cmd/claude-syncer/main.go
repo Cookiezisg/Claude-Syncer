@@ -224,10 +224,19 @@ func syncOnce(p paths, dry, force, background bool, log *logx.Logger) (*engine.R
 		log.Printf("held back: %s", rep.Halted)
 		alert(p, "halted", rep.Halted)
 	}
+	if rep.Restart > 0 && background {
+		alert(p, "restart:"+rep.Active, restartHint(rep.Restart))
+	}
 	if len(rep.Problems) > 0 {
 		alert(p, "problems", fmt.Sprintf("%d session record(s) could not be read and were left alone. Run `claude-syncer status`.", len(rep.Problems)))
 	}
 	return rep, nil
+}
+
+// restartHint tells the user how to see sessions added to an account the
+// app had already loaded.
+func restartHint(n int) string {
+	return fmt.Sprintf("Added %d session(s) to the account you are signed in to. Quit Claude (⌘Q) and reopen it to see them.", n)
 }
 
 // alert posts a notification at most once a day per issue.
@@ -260,7 +269,7 @@ func printReport(w io.Writer, rep *engine.Report, dry bool) {
 			counts[c.Kind]++
 		}
 		var parts []string
-		for _, k := range []string{"import", "create", "update", "remove", "tombstone", "index", "transcript"} {
+		for _, k := range []string{"folder", "import", "create", "update", "remove", "tombstone", "index", "transcript"} {
 			if counts[k] > 0 {
 				parts = append(parts, fmt.Sprintf("%d %s", counts[k], k))
 			}
@@ -278,6 +287,9 @@ func printReport(w io.Writer, rep *engine.Report, dry bool) {
 	}
 	if rep.Pending > 0 {
 		fmt.Fprintf(w, "%d change(s) to the signed-in account wait until you switch account.\n", rep.Pending)
+	}
+	if rep.Restart > 0 && !dry {
+		fmt.Fprintln(w, restartHint(rep.Restart))
 	}
 	for _, pr := range rep.Problems {
 		fmt.Fprintln(w, "Left alone:", pr)

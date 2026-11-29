@@ -138,6 +138,49 @@ func (l Layout) Folders() ([]Folder, error) {
 	return out, nil
 }
 
+// MissingFolders returns the <account>/<org> folders that would complete the
+// grid of known accounts and known orgs. The app creates an account's folder
+// for an org the moment it opens that org and reads it at once, so a folder
+// that only appears then is read empty. Preparing it beforehand means the
+// sessions are already there when the account first opens that org. A
+// folder for an org the account never opens is simply never read.
+func (l Layout) MissingFolders(have []Folder) ([]Folder, error) {
+	root := l.SessionsRoot()
+	entries, err := os.ReadDir(root)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var accounts []string
+	for _, e := range entries {
+		if e.IsDir() && IsUUID(e.Name()) {
+			accounts = append(accounts, e.Name())
+		}
+	}
+	orgs := map[string]bool{}
+	exists := map[string]bool{}
+	for _, f := range have {
+		orgs[f.Org] = true
+		exists[f.Key()] = true
+	}
+	var out []Folder
+	for _, a := range accounts {
+		for o := range orgs {
+			f := Folder{Account: a, Org: o, Dir: filepath.Join(root, a, o)}
+			if !exists[f.Key()] {
+				out = append(out, f)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Key() < out[j].Key() })
+	return out, nil
+}
+
+// CreateFolder makes a session folder with the permissions the app uses.
+func CreateFolder(f Folder) error { return os.Mkdir(f.Dir, 0o700) }
+
 // Card is one session record file.
 type Card struct {
 	Folder  Folder

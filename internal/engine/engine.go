@@ -68,8 +68,12 @@ func (c Change) String() string {
 
 // Report is the outcome of a pass.
 type Report struct {
-	Changes  []Change
-	Pending  int // records in add-only folders that differ from the agreed content
+	Changes []Change
+	Pending int // records in add-only folders that differ from the agreed content
+	// Restart counts sessions added to a folder of the signed-in account
+	// that the app had already read empty or incomplete, typically on the
+	// first sign-in to an account: the app shows them after a restart.
+	Restart  int
 	Sessions int
 	Folders  int
 	Accounts int
@@ -92,6 +96,7 @@ type session struct {
 type folderRun struct {
 	data     *desktop.FolderData
 	writable bool
+	loaded   bool // see Report.Restart
 }
 
 // Run performs one pass over st, updating it in place.
@@ -124,17 +129,46 @@ func Run(o Options, st *state.State) (*Report, error) {
 		protected[st.PrevActive] = true
 	}
 
+	// Prepare every known account's folder for every known org, so an
+	// account opening an org for the first time finds its sessions there.
+	missing, err := o.Layout.MissingFolders(folders)
+	if err != nil {
+		return nil, fmt.Errorf("listing session folders: %w", err)
+	}
+	prepared := map[string]bool{}
+	for _, f := range missing {
+		r.Changes = append(r.Changes, Change{Kind: "folder", Folder: f.Short(), Note: "ready for when this account opens this org"})
+		if !o.DryRun {
+			if err := desktop.CreateFolder(f); err != nil && !os.IsExist(err) {
+				r.Problems = append(r.Problems, fmt.Sprintf("%s: creating folder: %v", f.Short(), err))
+				continue
+			}
+		}
+		prepared[f.Key()] = true
+		folders = append(folders, f)
+	}
+
 	runs := make([]*folderRun, 0, len(folders))
 	accounts := map[string]bool{}
 	for _, f := range folders {
-		fd, err := desktop.ReadFolder(f)
-		if err != nil {
+		var fd *desktop.FolderData
+		if prepared[f.Key()] && o.DryRun {
+			fd = &desktop.FolderData{Folder: f, Markers: map[string]int64{}}
+		} else if fd, err = desktop.ReadFolder(f); err != nil {
 			return nil, fmt.Errorf("reading %s: %w", f.Short(), err)
 		}
 		accounts[f.Account] = true
 		r.Problems = append(r.Problems, fd.Problems...)
-		// Unknown signed-in account: treat every folder as add-only.
-		runs = append(runs, &folderRun{data: fd, writable: active != "" && !protected[f.Account]})
+		_, seen := st.Bases[f.Key()]
+		runs = append(runs, &folderRun{
+			data: fd,
+			// Unknown signed-in account: treat every folder as add-only.
+			writable: active != "" && !protected[f.Account],
+			// A folder of the signed-in account that we have never seen and
+			// did not make: the app has most likely just read it, so what
+			// we add appears only after a restart.
+			loaded: f.Account == active && !seen && !prepared[f.Key()],
+		})
 	}
 	r.Folders, r.Accounts = len(runs), len(accounts)
 

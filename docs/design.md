@@ -32,8 +32,10 @@ A pass is idempotent. launchd runs one whenever a watched path changes and
 once a minute regardless (switching account does not always write anything
 we can watch).
 
-1. **Read** every folder (records, tombstones, archive index) and list every
-   transcript. Transcript metadata is cached with a byte offset and only
+1. **Prepare** a folder for every known account and every known org that
+   lacks one (see "A folder is read the moment it is created" in
+   [desktop-internals.md](desktop-internals.md)), then **read** every folder
+   (records, tombstones, archive index) and list every transcript. Transcript metadata is cached with a byte offset and only
    what was appended since is read.
 2. **Group** copies by record id.
 3. **Decide** each session's content (below), then fold in transcript events.

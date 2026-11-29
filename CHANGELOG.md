@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- Opening an organization for the first time in an account showed none of
+  its sessions until Claude Desktop restarted. Desktop creates that folder
+  and reads it in the same moment, before a sync can fill it. Every known
+  account now gets a folder, with its sessions, for every known
+  organization ahead of time.
+- Signing in to an account Claude-Syncer has never seen still cannot be
+  prepared ahead of time (its id is not known before you sign in). The sync
+  that fills it now says so and asks you to restart Claude Desktop, in the
+  terminal and as a notification.
+
 ## 0.1.1 (2026-11-19)
 
 ### Fixes

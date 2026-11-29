@@ -104,6 +104,12 @@ folder at start-up. Sessions created elsewhere appear there after a restart or
 an account switch. Edits to its existing sessions are applied right after you
 switch away. Every other account is always up to date.
 
+**The first sign-in to a new account needs one restart.** Claude Desktop
+reads a new account's folder the moment you sign in, before Claude-Syncer
+can fill it. You get a notification; quit Claude (⌘Q) and reopen it once.
+Organizations are prepared ahead of time, so opening another org in an
+account you have used before needs nothing.
+
 **Deleting is real.** Deleting a session in one account deletes it in all of
 them, and its terminal transcript goes too (as Desktop does when you only have
 one account). Removed files are kept in
